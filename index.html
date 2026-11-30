@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Bangun Ruang 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js untuk Render 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls untuk interaksi rotasi dan zoom yang mulus -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Font Awesome untuk Ikon Ramah Anak -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Fredoka (font bulat yang ramah anak) & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+            background-color: #f0f9ff;
+        }
+        h1, h2, h3, .font-kids {
+            font-family: 'Fredoka', sans-serif;
+        }
+        /* Custom Range Slider agar mudah digeser anak-anak */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            border: 3px solid white;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        /* Animasi tombol membal */
+        .btn-bounce:active {
+            transform: scale(0.95);
+        }
+        #canvas-container {
+            touch-action: none; /* Mencegah scroll layar saat memutar 3D di HP/Tablet */
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-sky-100 via-indigo-50 to-purple-100 min-h-screen flex flex-col text-slate-800">
+
+    <!-- Header / Navbar -->
+    <header class="bg-white/90 backdrop-blur-md shadow-sm border-b-4 border-sky-200 px-4 py-3 sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-tr from-blue-500 to-cyan-400 text-white w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-md transform -rotate-3">
+                    <i class="fa-solid fa-cubes"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-wide">Dunia Bangun Ruang 3D</h1>
+                    <p class="text-xs sm:text-sm text-slate-500 font-medium">Putar, ubah ukuran, dan lihat setiap sisinya!</p>
+                </div>
+            </div>
+            
+            <!-- Tombol Bantuan & Suara -->
+            <div class="flex items-center gap-2">
+                <button id="btn-sound" onclick="toggleSound()" class="btn-bounce bg-amber-100 hover:bg-amber-200 text-amber-700 px-3 py-2 rounded-xl font-kids font-semibold text-sm flex items-center gap-2 transition shadow-sm border-2 border-amber-300" title="Suara Efek">
+                    <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+                    <span class="hidden sm:inline">Suara</span>
+                </button>
+                <button onclick="toggleModal(true)" class="btn-bounce bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-2 rounded-xl font-kids font-semibold text-sm flex items-center gap-2 transition shadow-md">
+                    <i class="fa-solid fa-circle-question"></i>
+                    <span>Cara Main</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- Kolom Kiri: Pilihan Bangun Ruang (3 kolom di layar besar) -->
+        <div class="lg:col-span-3 flex flex-col gap-4 order-2 lg:order-1">
+            <div class="bg-white rounded-3xl p-4 shadow-lg border-2 border-sky-100">
+                <h2 class="font-kids text-lg font-bold text-slate-700 mb-3 flex items-center gap-2">
+                    <span class="bg-sky-100 text-sky-600 w-7 h-7 rounded-lg flex items-center justify-center text-sm">1</span>
+                    Pilih Bangun Ruang
+                </h2>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5" id="shape-buttons">
+                    <!-- Tombol Bangun Ruang di-generate lewat JS -->
+                </div>
+            </div>
+
+            <!-- Kartu Fakta & Sifat Bangun Ruang -->
+            <div class="bg-gradient-to-b from-amber-50 to-orange-50 rounded-3xl p-5 shadow-lg border-2 border-amber-200 flex-1">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 id="info-title" class="font-kids text-2xl font-bold text-amber-800">Kubus</h2>
+                    <span class="bg-amber-200 text-amber-900 text-xs font-bold px-2.5 py-1 rounded-full">Info Bentuk</span>
+                </div>
+                <p id="info-desc" class="text-sm text-slate-700 mb-4 leading-relaxed">
+                    Kubus adalah bangun ruang yang semua sisinya berbentuk persegi yang sama besar. Contohnya seperti dadu atau rubik!
+                </p>
+                
+                <!-- Statistik Sisi, Rusuk, Titik Sudut -->
+                <div class="grid grid-cols-3 gap-2 text-center mb-4">
+                    <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-amber-200">
+                        <div class="text-xs text-slate-500 font-semibold">Sisi</div>
+                        <div id="stat-sisi" class="font-kids text-2xl font-bold text-blue-600">6</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-amber-200">
+                        <div class="text-xs text-slate-500 font-semibold">Rusuk</div>
+                        <div id="stat-rusuk" class="font-kids text-2xl font-bold text-emerald-600">12</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-amber-200">
+                        <div class="text-xs text-slate-500 font-semibold">Titik Sudut</div>
+                        <div id="stat-sudut" class="font-kids text-2xl font-bold text-rose-600">8</div>
+                    </div>
+                </div>
+
+                <!-- Contoh Benda Sehari-hari -->
+                <div class="bg-white/80 rounded-2xl p-3 border border-amber-200/80">
+                    <div class="text-xs font-bold text-amber-800 uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i> Benda di Sekitarmu:
+                    </div>
+                    <p id="info-examples" class="text-sm font-medium text-slate-700">Dadu, Kotak Kado, Es Batu, Rubik</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kolom Tengah: Area Kanvas 3D Interaktif (6 kolom di layar besar) -->
+        <div class="lg:col-span-6 flex flex-col gap-3 order-1 lg:order-2">
+            <div class="relative bg-white rounded-3xl shadow-xl border-4 border-white overflow-hidden flex-1 min-h-[360px] sm:min-h-[450px] flex flex-col">
+                
+                <!-- Petunjuk Mengambang di Atas Kanvas -->
+                <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap justify-between items-center gap-2 pointer-events-none">
+                    <div class="bg-slate-900/75 backdrop-blur-sm text-white text-xs sm:text-sm px-3.5 py-1.5 rounded-full flex items-center gap-2 shadow-md">
+                        <i class="fa-solid fa-hand-pointer text-amber-300 animate-bounce"></i>
+                        <span>Geser untuk memutar • Cubit/Scroll untuk perbesar</span>
+                    </div>
+                    <button onclick="resetCamera()" class="pointer-events-auto btn-bounce bg-white/90 hover:bg-white text-slate-700 text-xs font-bold px-3 py-1.5 rounded-full shadow-md border border-slate-200 flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-rotate-left text-blue-500"></i> Posisi Awal
+                    </button>
+                </div>
+
+                <!-- Kanvas Three.js -->
+                <div id="canvas-container" class="w-full h-full flex-1 cursor-grab active:cursor-grabbing bg-gradient-to-b from-sky-50 to-slate-100"></div>
+
+                <!-- Tombol Sudut Pandang Cepat (Melihat Setiap Sisi dengan Jelas) -->
+                <div class="bg-slate-50 border-t border-slate-200 p-3">
+                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 text-center">
+                        <i class="fa-solid fa-eye text-blue-500 mr-1"></i> Lihat dari Sisi Tertentu:
+                    </div>
+                    <div class="flex flex-wrap justify-center gap-1.5 sm:gap-2">
+                        <button onclick="setCameraView('front')" class="btn-bounce bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 border border-slate-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-kids font-semibold shadow-sm transition">
+                            Depan
+                        </button>
+                        <button onclick="setCameraView('back')" class="btn-bounce bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 border border-slate-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-kids font-semibold shadow-sm transition">
+                            Belakang
+                        </button>
+                        <button onclick="setCameraView('top')" class="btn-bounce bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 border border-slate-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-kids font-semibold shadow-sm transition">
+                            Atas
+                        </button>
+                        <button onclick="setCameraView('bottom')" class="btn-bounce bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 border border-slate-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-kids font-semibold shadow-sm transition">
+                            Bawah (Alas)
+                        </button>
+                        <button onclick="setCameraView('left')" class="btn-bounce bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 border border-slate-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-kids font-semibold shadow-sm transition">
+                            Kiri
+                        </button>
+                        <button onclick="setCameraView('right')" class="btn-bounce bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 border border-slate-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-kids font-semibold shadow-sm transition">
+                            Kanan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kolom Kanan: Panel Kustomisasi & Tampilan (3 kolom di layar besar) -->
+        <div class="lg:col-span-3 flex flex-col gap-4 order-3">
+            
+            <!-- Ubah Ukuran Bangun Ruang -->
+            <div class="bg-white rounded-3xl p-4 shadow-lg border-2 border-purple-100">
+                <h2 class="font-kids text-lg font-bold text-slate-700 mb-3 flex items-center gap-2">
+                    <span class="bg-purple-100 text-purple-600 w-7 h-7 rounded-lg flex items-center justify-center text-sm">2</span>
+                    Ubah Ukuran Bentuk
+                </h2>
+                <div id="dimension-controls" class="space-y-4">
+                    <!-- Slider ukuran akan di-generate dinamis sesuai bangun ruang -->
+                </div>
+            </div>
+
+            <!-- Mode Tampilan (Transparan, Garis Rusuk, Titik Sudut, Putar Otomatis) -->
+            <div class="bg-white rounded-3xl p-4 shadow-lg border-2 border-emerald-100">
+                <h2 class="font-kids text-lg font-bold text-slate-700 mb-3 flex items-center gap-2">
+                    <span class="bg-emerald-100 text-emerald-600 w-7 h-7 rounded-lg flex items-center justify-center text-sm">3</span>
+                    Mode X-Ray & Bantu
+                </h2>
+                
+                <div class="space-y-2.5">
+                    <!-- Toggle Tembus Pandang (X-Ray) -->
+                    <label class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 cursor-pointer border border-slate-200 transition">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-600 flex items-center justify-center">
+                                <i class="fa-solid fa-eye-low-vision"></i>
+                            </div>
+                            <div>
+                                <div class="font-kids font-semibold text-sm text-slate-800">Tembus Pandang</div>
+                                <div class="text-[11px] text-slate-500">Lihat sisi bagian dalam</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-xray" onchange="updateMaterialSettings()" class="w-5 h-5 accent-blue-600 rounded cursor-pointer">
+                    </label>
+
+                    <!-- Toggle Garis Rusuk Tebal -->
+                    <label class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 cursor-pointer border border-slate-200 transition">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                                <i class="fa-solid fa-vector-square"></i>
+                            </div>
+                            <div>
+                                <div class="font-kids font-semibold text-sm text-slate-800">Garis Rusuk</div>
+                                <div class="text-[11px] text-slate-500">Tampilkan kerangka tepi</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-edges" checked onchange="updateMaterialSettings()" class="w-5 h-5 accent-emerald-600 rounded cursor-pointer">
+                    </label>
+
+                    <!-- Toggle Titik Sudut -->
+                    <label class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 cursor-pointer border border-slate-200 transition">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                                <i class="fa-solid fa-circle-dot"></i>
+                            </div>
+                            <div>
+                                <div class="font-kids font-semibold text-sm text-slate-800">Titik Sudut</div>
+                                <div class="text-[11px] text-slate-500">Tandai pojok bangun</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-vertices" checked onchange="updateMaterialSettings()" class="w-5 h-5 accent-rose-600 rounded cursor-pointer">
+                    </label>
+
+                    <!-- Toggle Sisi Warna-Warni -->
+                    <label class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 cursor-pointer border border-slate-200 transition">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                                <i class="fa-solid fa-palette"></i>
+                            </div>
+                            <div>
+                                <div class="font-kids font-semibold text-sm text-slate-800">Sisi Warna-Warni</div>
+                                <div class="text-[11px] text-slate-500">Bedakan tiap sisi dengan warna</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-multicolor" checked onchange="rebuildShape()" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <!-- Toggle Putar Otomatis -->
+                    <label class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 cursor-pointer border border-slate-200 transition">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                                <i class="fa-solid fa-arrows-spin"></i>
+                            </div>
+                            <div>
+                                <div class="font-kids font-semibold text-sm text-slate-800">Putar Otomatis</div>
+                                <div class="text-[11px] text-slate-500">Berputar pelan sendiri</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-autorotate" onchange="toggleAutoRotate()" class="w-5 h-5 accent-indigo-600 rounded cursor-pointer">
+                    </label>
+                </div>
+
+                <!-- Pilihan Warna Tunggal (Muncul jika Sisi Warna-Warni dimatikan) -->
+                <div id="single-color-picker" class="mt-3 pt-3 border-t border-slate-200 hidden">
+                    <div class="text-xs font-bold text-slate-600 mb-2">Pilih Warna Bangun:</div>
+                    <div class="flex justify-between gap-1.5">
+                        <button onclick="setSingleColor('#3b82f6')" class="w-8 h-8 rounded-full bg-blue-500 border-2 border-white shadow-md hover:scale-110 transition"></button>
+                        <button onclick="setSingleColor('#ef4444')" class="w-8 h-8 rounded-full bg-red-500 border-2 border-white shadow-md hover:scale-110 transition"></button>
+                        <button onclick="setSingleColor('#10b981')" class="w-8 h-8 rounded-full bg-emerald-500 border-2 border-white shadow-md hover:scale-110 transition"></button>
+                        <button onclick="setSingleColor('#f59e0b')" class="w-8 h-8 rounded-full bg-amber-500 border-2 border-white shadow-md hover:scale-110 transition"></button>
+                        <button onclick="setSingleColor('#8b5cf6')" class="w-8 h-8 rounded-full bg-purple-500 border-2 border-white shadow-md hover:scale-110 transition"></button>
+                        <button onclick="setSingleColor('#ec4899')" class="w-8 h-8 rounded-full bg-pink-500 border-2 border-white shadow-md hover:scale-110 transition"></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Panduan Cara Main (Pengganti Alert) -->
+    <div id="help-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-4 border-sky-200 transform transition-all">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-kids text-2xl font-bold text-blue-600 flex items-center gap-2">
+                    <i class="fa-solid fa-star text-amber-400"></i> Ayo Belajar Bangun Ruang!
+                </h3>
+                <button onclick="toggleModal(false)" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <ul class="space-y-3 text-sm text-slate-700 mb-6">
+                <li class="flex items-start gap-3 bg-sky-50 p-3 rounded-2xl">
+                    <span class="bg-blue-500 text-white w-6 h-6 rounded-full flex items-center justify-center font-bold shrink-0 mt-0.5">1</span>
+                    <div><strong>Pilih Bentuk:</strong> Klik tombol Kubus, Balok, Tabung, Kerucut, Limas, atau Bola di panel kiri.</div>
+                </li>
+                <li class="flex items-start gap-3 bg-purple-50 p-3 rounded-2xl">
+                    <span class="bg-purple-500 text-white w-6 h-6 rounded-full flex items-center justify-center font-bold shrink-0 mt-0.5">2</span>
+                    <div><strong>Putar & Lihat Sisi:</strong> Sentuh dan geser bangun ruang di layar tengah untuk memutarnya 360 derajat, atau klik tombol <em>Depan, Atas, Bawah</em>.</div>
+                </li>
+                <li class="flex items-start gap-3 bg-amber-50 p-3 rounded-2xl">
+                    <span class="bg-amber-500 text-white w-6 h-6 rounded-full flex items-center justify-center font-bold shrink-0 mt-0.5">3</span>
+                    <div><strong>Ubah Ukuran & X-Ray:</strong> Geser pengatur ukuran di sebelah kanan untuk melihat bentuknya memanjang atau melebar. Aktifkan mode <em>Tembus Pandang</em> untuk melihat sisi belakangnya!</div>
+                </li>
+            </ul>
+            <button onclick="toggleModal(false)" class="btn-bounce w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-kids font-bold text-lg py-3 rounded-2xl shadow-lg hover:opacity-95 transition">
+                Mengerti, Ayo Mulai! 🚀
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. DATA & KONFIGURASI BANGUN RUANG
+        // ==========================================
+        const shapesData = {
+            kubus: {
+                name: "Kubus",
+                icon: "fa-cube",
+                desc: "Kubus memiliki 6 sisi berbentuk persegi yang semuanya sama besar dan sama panjang.",
+                sisi: 6,
+                rusuk: 12,
+                sudut: 8,
+                examples: "Dadu, Kotak Kado, Es Batu, Mainan Rubik",
+                params: [
+                    { id: "size", label: "Panjang Sisi", min: 1.2, max: 3.2, step: 0.1, val: 2.2 }
+                ]
+            },
+            balok: {
+                name: "Balok",
+                icon: "fa-box",
+                desc: "Balok mirip dengan kubus, tetapi sisi-sisi yang berhadapan memiliki bentuk persegi panjang yang sama besar.",
+                sisi: 6,
+                rusuk: 12,
+                sudut: 8,
+                examples: "Kotak Sepatu, Penghapus, Lemari, Batu Bata",
+                params: [
+                    { id: "width", label: "Panjang", min: 1.2, max: 3.8, step: 0.1, val: 2.8 },
+                    { id: "height", label: "Tinggi", min: 1.0, max: 3.2, step: 0.1, val: 1.6 },
+                    { id: "depth", label: "Lebar", min: 1.0, max: 3.2, step: 0.1, val: 1.8 }
+                ]
+            },
+            tabung: {
+                name: "Tabung",
+                icon: "fa-database",
+                desc: "Tabung memiliki tutup dan alas berbentuk lingkaran yang sama besar, serta selimut melengkung.",
+                sisi: 3,
+                rusuk: 2,
+                sudut: 0,
+                examples: "Kaleng Susu, Gelas, Celengan, Drum Air",
+                params: [
+                    { id: "radius", label: "Jari-jari Lingkaran", min: 0.7, max: 2.0, step: 0.1, val: 1.2 },
+                    { id: "height", label: "Tinggi Tabung", min: 1.2, max: 3.6, step: 0.1, val: 2.5 }
+                ]
+            },
+            kerucut: {
+                name: "Kerucut",
+                icon: "fa-hat-wizard",
+                desc: "Kerucut memiliki alas berbentuk lingkaran dan bagian atas yang meruncing ke satu titik puncak.",
+                sisi: 2,
+                rusuk: 1,
+                sudut: 1,
+                examples: "Topi Ulang Tahun, Contong Es Krim, Nasi Tumpeng",
+                params: [
+                    { id: "radius", label: "Jari-jari Alas", min: 0.8, max: 2.2, step: 0.1, val: 1.4 },
+                    { id: "height", label: "Tinggi Kerucut", min: 1.4, max: 3.8, step: 0.1, val: 2.7 }
+                ]
+            },
+            limas: {
+                name: "Limas Segiempat",
+                icon: "fa-monument",
+                desc: "Limas segiempat memiliki alas berbentuk segiempat dan 4 sisi tegak berbentuk segitiga yang bertemu di puncak.",
+                sisi: 5,
+                rusuk: 8,
+                sudut: 5,
+                examples: "Piramida Mesir, Atap Rumah, Tenda Kemah",
+                params: [
+                    { id: "base", label: "Lebar Alas", min: 1.2, max: 3.2, step: 0.1, val: 2.2 },
+                    { id: "height", label: "Tinggi Limas", min: 1.4, max: 3.6, step: 0.1, val: 2.5 }
+                ]
+            },
+            prisma: {
+                name: "Prisma Segitiga",
+                icon: "fa-campground",
+                desc: "Prisma segitiga memiliki alas dan tutup berbentuk segitiga yang sama besar, serta 3 sisi tegak persegi panjang.",
+                sisi: 5,
+                rusuk: 9,
+                sudut: 6,
+                examples: "Cokelat Toblerone, Atap Rumah, Tenda Pramuka",
+                params: [
+                    { id: "radius", label: "Lebar Segitiga", min: 1.0, max: 2.4, step: 0.1, val: 1.5 },
+                    { id: "height", label: "Panjang Prisma", min: 1.4, max: 3.6, step: 0.1, val: 2.6 }
+                ]
+            },
+            bola: {
+                name: "Bola",
+                icon: "fa-basketball",
+                desc: "Bola adalah bangun ruang yang hanya memiliki 1 sisi lengkung penuh dan tidak memiliki rusuk maupun titik sudut.",
+                sisi: 1,
+                rusuk: 0,
+                sudut: 0,
+                examples: "Bola Sepak, Kelereng, Buah Jeruk, Globe Dunia",
+                params: [
+                    { id: "radius", label: "Jari-jari Bola", min: 0.9, max: 2.2, step: 0.1, val: 1.6 }
+                ]
+            }
+        };
+
+        // Palet warna cerah ramah anak untuk membedakan tiap sisi
+        const faceColorsPalette = [
+            0xff595e, // Merah Cerah (Kanan / Sisi 1)
+            0xffca3a, // Kuning Cerah (Kiri / Sisi 2)
+            0x8ac926, // Hijau Apel (Atas / Sisi 3)
+            0x1982c4, // Biru Langit (Bawah / Sisi 4)
+            0x6a4c93, // Ungu (Depan / Sisi 5)
+            0xff924c  // Oranye (Belakang / Sisi 6)
+        ];
+
+        // State Aplikasi
+        let currentShapeKey = 'kubus';
+        let currentParams = {};
+        let singleColorHex = '#3b82f6';
+        let soundEnabled = true;
+
+        // Variabel Three.js
+        let scene, camera, renderer, controls;
+        let shapeGroup; // Grup utama menampung mesh, garis rusuk, dan titik sudut
+        let currentMesh, currentEdges, verticesGroup;
+        let targetCameraPos = null; // Untuk animasi perpindahan kamera yang halus
+
+        // ==========================================
+        // 2. AUDIO SINTETIS (EFEK SUARA RAMAH ANAK)
+        // ==========================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playPopSound(freq = 520) {
+            if (!soundEnabled) return;
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.4, audioCtx.currentTime + 0.08);
+                
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.09);
+            } catch (e) {
+                // Abaikan jika browser memblokir autoplay audio sebelum interaksi
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (soundEnabled) {
+                icon.className = 'fa-solid fa-volume-high';
+                playPopSound(600);
+            } else {
+                icon.className = 'fa-solid fa-volume-mute text-slate-400';
+            }
+        }
+
+        // ==========================================
+        // 3. INISIALISASI THREE.JS & SCENE 3D
+        // ==========================================
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            
+            // Scene
+            scene = new THREE.Scene();
+            
+            // Kamera
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+            camera.position.set(4.5, 3.8, 5.2);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Pencahayaan (Terang & Merata agar setiap sisi jelas terlihat)
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+            scene.add(ambientLight);
+
+            const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.6);
+            dirLight1.position.set(5, 10, 7);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0xe0f2fe, 0.4);
+            dirLight2.position.set(-6, -5, -5);
+            scene.add(dirLight2);
+
+            // Grid Lantai Halus untuk membantu persepsi ruang anak-anak
+            const gridHelper = new THREE.GridHelper(10, 10, 0x94a3b8, 0xcbd5e1);
+            gridHelper.position.y = -2.2;
+            gridHelper.material.opacity = 0.4;
+            gridHelper.material.transparent = true;
+            scene.add(gridHelper);
+
+            // OrbitControls (Untuk memutar & zoom dengan jari atau mouse)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+            controls.minDistance = 2.5;
+            controls.maxDistance = 12;
+            controls.enablePan = false; // Fokus objek tetap di tengah layar
+
+            // Hentikan animasi kamera otomatis jika pengguna mulai menyentuh layar
+            controls.addEventListener('start', () => {
+                targetCameraPos = null;
+            });
+
+            // Grup Utama Bangun Ruang
+            shapeGroup = new THREE.Group();
+            scene.add(shapeGroup);
+
+            // Responsif saat ukuran layar berubah
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container) return;
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        // ==========================================
+        // 4. PEMBUATAN GEOMETRI & MATERIAL 3D
+        // ==========================================
+        function createMaterials(isMulticolor, isXray) {
+            const opacity = isXray ? 0.45 : 0.96;
+            const transparent = isXray;
+            const side = isXray ? THREE.DoubleSide : THREE.FrontSide;
+
+            if (isMulticolor) {
+                return faceColorsPalette.map(colorHex => new THREE.MeshStandardMaterial({
+                    color: colorHex,
+                    roughness: 0.35,
+                    metalness: 0.05,
+                    transparent: transparent,
+                    opacity: opacity,
+                    side: side,
+                    depthWrite: !isXray // Mencegah artefak visual saat transparan
+                }));
+            } else {
+                return new THREE.MeshStandardMaterial({
+                    color: new THREE.Color(singleColorHex),
+                    roughness: 0.35,
+                    metalness: 0.05,
+                    transparent: transparent,
+                    opacity: opacity,
+                    side: side,
+                    depthWrite: !isXray
+                });
+            }
+        }
+
+        function rebuildShape() {
+            // Bersihkan objek lama
+            while (shapeGroup.children.length > 0) {
+                const child = shapeGroup.children[0];
+                if (child.geometry) child.geometry.dispose();
+                shapeGroup.remove(child);
+            }
+
+            const isMulticolor = document.getElementById('toggle-multicolor').checked;
+            const isXray = document.getElementById('toggle-xray').checked;
+            const showEdges = document.getElementById('toggle-edges').checked;
+            const showVertices = document.getElementById('toggle-vertices').checked;
+
+            // Tampilkan/sembunyikan pemilih warna tunggal
+            const singlePicker = document.getElementById('single-color-picker');
+            if (isMulticolor) {
+                singlePicker.classList.add('hidden');
+            } else {
+                singlePicker.classList.remove('hidden');
+            }
+
+            let geometry;
+            let vertexCoordinates = []; // Untuk menempatkan bola-bola kecil di titik sudut
+
+            // Bangun geometri berdasarkan jenis yang dipilih
+            switch (currentShapeKey) {
+                case 'kubus': {
+                    const s = currentParams.size;
+                    geometry = new THREE.BoxGeometry(s, s, s);
+                    const h = s / 2;
+                    vertexCoordinates = [
+                        [-h,-h,-h], [h,-h,-h], [h,h,-h], [-h,h,-h],
+                        [-h,-h,h],  [h,-h,h],  [h,h,h],  [-h,h,h]
+                    ];
+                    break;
+                }
+                case 'balok': {
+                    const { width, height, depth } = currentParams;
+                    geometry = new THREE.BoxGeometry(width, height, depth);
+                    const hw = width / 2, hh = height / 2, hd = depth / 2;
+                    vertexCoordinates = [
+                        [-hw,-hh,-hd], [hw,-hh,-hd], [hw,hh,-hd], [-hw,hh,-hd],
+                        [-hw,-hh,hd],  [hw,-hh,hd],  [hw,hh,hd],  [-hw,hh,hd]
+                    ];
+                    break;
+                }
+                case 'tabung': {
+                    const { radius, height } = currentParams;
+                    geometry = new THREE.CylinderGeometry(radius, radius, height, 36);
+                    // Tabung tidak memiliki titik sudut tajam (0 titik sudut)
+                    vertexCoordinates = [];
+                    break;
+                }
+                case 'kerucut': {
+                    const { radius, height } = currentParams;
+                    geometry = new THREE.ConeGeometry(radius, height, 36);
+                    // 1 titik sudut puncak di atas
+                    vertexCoordinates = [[0, height / 2, 0]];
+                    break;
+                }
+                case 'limas': {
+                    const { base, height } = currentParams;
+                    // Limas segiempat dibuat menggunakan CylinderGeometry dengan 4 sisi radial
+                    const radius = base / Math.SQRT2;
+                    geometry = new THREE.CylinderGeometry(0, radius, height, 4, 1);
+                    // Putar 45 derajat agar sisi alas sejajar sumbu X dan Z
+                    geometry.rotateY(Math.PI / 4);
+                    
+                    const hb = base / 2;
+                    const hh = height / 2;
+                    vertexCoordinates = [
+                        [0, hh, 0], // Puncak
+                        [-hb, -hh, -hb], [hb, -hh, -hb], [hb, -hh, hb], [-hb, -hh, hb] // 4 sudut alas
+                    ];
+                    break;
+                }
+                case 'prisma': {
+                    const { radius, height } = currentParams;
+                    // Prisma segitiga menggunakan CylinderGeometry dengan 3 sisi radial
+                    geometry = new THREE.CylinderGeometry(radius, radius, height, 3, 1);
+                    // Rebahkan sedikit atau biarkan tegak agar jelas alas & tutup segitiganya
+                    const hh = height / 2;
+                    for (let i = 0; i < 3; i++) {
+                        const angle = (i * 2 * Math.PI) / 3 + Math.PI / 2; // Sesuai orientasi default Three.js
+                        const x = radius * Math.sin(angle - Math.PI/2);
+                        const z = radius * Math.cos(angle - Math.PI/2);
+                        vertexCoordinates.push([x, hh, z]);
+                        vertexCoordinates.push([x, -hh, z]);
+                    }
+                    break;
+                }
+                case 'bola': {
+                    const { radius } = currentParams;
+                    geometry = new THREE.SphereGeometry(radius, 32, 24);
+                    // Jika multicolor dipilih pada bola, beri warna per kelompok segitiga agar terlihat pola bolanya
+                    if (isMulticolor) {
+                        geometry = geometry.toNonIndexed();
+                        const pos = geometry.attributes.position;
+                        geometry.clearGroups();
+                        for (let i = 0; i < pos.count; i += 3) {
+                            geometry.addGroup(i, 3, (i / 3) % faceColorsPalette.length);
+                        }
+                    }
+                    vertexCoordinates = [];
+                    break;
+                }
+            }
+
+            // Buat Mesh Utama
+            const materials = createMaterials(isMulticolor, isXray);
+            currentMesh = new THREE.Mesh(geometry, materials);
+            shapeGroup.add(currentMesh);
+
+            // Buat Garis Rusuk (EdgesGeometry)
+            const edgesGeo = new THREE.EdgesGeometry(geometry, 15); // threshold 15 derajat agar lengkungan tabung/bola bersih
+            const edgesMat = new THREE.LineBasicMaterial({ 
+                color: 0x1e293b, 
+                linewidth: 2 
+            });
+            currentEdges = new THREE.LineSegments(edgesGeo, edgesMat);
+            currentEdges.visible = showEdges;
+            shapeGroup.add(currentEdges);
+
+            // Buat Penanda Titik Sudut (Bola kecil berwarna merah menyala di setiap pojok)
+            verticesGroup = new THREE.Group();
+            if (vertexCoordinates.length > 0) {
+                const dotGeo = new THREE.SphereGeometry(0.11, 16, 16);
+                const dotMat = new THREE.MeshBasicMaterial({ color: 0xe11d48 }); // Rose-600
+                vertexCoordinates.forEach(coord => {
+                    const dot = new THREE.Mesh(dotGeo, dotMat);
+                    dot.position.set(coord[0], coord[1], coord[2]);
+                    verticesGroup.add(dot);
+                });
+            }
+            verticesGroup.visible = showVertices;
+            shapeGroup.add(verticesGroup);
+        }
+
+        function updateMaterialSettings() {
+            const isXray = document.getElementById('toggle-xray').checked;
+            const showEdges = document.getElementById('toggle-edges').checked;
+            const showVertices = document.getElementById('toggle-vertices').checked;
+
+            playPopSound(450);
+
+            if (currentMesh) {
+                const mats = Array.isArray(currentMesh.material) ? currentMesh.material : [currentMesh.material];
+                mats.forEach(m => {
+                    m.transparent = isXray;
+                    m.opacity = isXray ? 0.45 : 0.96;
+                    m.side = isXray ? THREE.DoubleSide : THREE.FrontSide;
+                    m.depthWrite = !isXray;
+                    m.needsUpdate = true;
+                });
+            }
+
+            if (currentEdges) currentEdges.visible = showEdges;
+            if (verticesGroup) verticesGroup.visible = showVertices;
+        }
+
+        function setSingleColor(hex) {
+            singleColorHex = hex;
+            playPopSound(650);
+            rebuildShape();
+        }
+
+        function toggleAutoRotate() {
+            const isAuto = document.getElementById('toggle-autorotate').checked;
+            controls.autoRotate = isAuto;
+            controls.autoRotateSpeed = 2.5;
+            playPopSound(500);
+        }
+
+        // ==========================================
+        // 5. KONTROL KAMERA & SUDUT PANDANG SISI
+        // ==========================================
+        function setCameraView(view) {
+            playPopSound(580);
+            // Matikan putar otomatis agar anak bisa fokus mengamati sisi yang dipilih
+            const autoRotateCheckbox = document.getElementById('toggle-autorotate');
+            if (autoRotateCheckbox.checked) {
+                autoRotateCheckbox.checked = false;
+                controls.autoRotate = false;
+            }
+
+            const dist = 6.2;
+            switch (view) {
+                case 'front':  targetCameraPos = new THREE.Vector3(0, 0.2, dist); break;
+                case 'back':   targetCameraPos = new THREE.Vector3(0, 0.2, -dist); break;
+                case 'top':    targetCameraPos = new THREE.Vector3(0, dist, 0.01); break;
+                case 'bottom': targetCameraPos = new THREE.Vector3(0, -dist, 0.01); break;
+                case 'left':   targetCameraPos = new THREE.Vector3(-dist, 0.2, 0); break;
+                case 'right':  targetCameraPos = new THREE.Vector3(dist, 0.2, 0); break;
+            }
+        }
+
+        function resetCamera() {
+            playPopSound(480);
+            targetCameraPos = new THREE.Vector3(4.5, 3.8, 5.2);
+        }
+
+        // ==========================================
+        // 6. UI DINAMIS (TOMBOL BANGUN & SLIDER)
+        // ==========================================
+        function renderShapeButtons() {
+            const container = document.getElementById('shape-buttons');
+            container.innerHTML = '';
+
+            Object.keys(shapesData).forEach(key => {
+                const item = shapesData[key];
+                const isSelected = key === currentShapeKey;
+                
+                const btn = document.createElement('button');
+                btn.className = `btn-bounce flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition text-center ${
+                    isSelected 
+                    ? 'bg-blue-500 text-white border-blue-600 shadow-md scale-[1.02]' 
+                    : 'bg-slate-50 hover:bg-sky-50 text-slate-700 border-slate-200'
+                }`;
+                btn.onclick = () => selectShape(key);
+                btn.innerHTML = `
+                    <i class="fa-solid ${item.icon} text-xl mb-1.5 ${isSelected ? 'text-amber-300' : 'text-blue-500'}"></i>
+                    <span class="font-kids font-semibold text-xs sm:text-sm leading-tight">${item.name}</span>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function renderDimensionSliders() {
+            const container = document.getElementById('dimension-controls');
+            container.innerHTML = '';
+            const params = shapesData[currentShapeKey].params;
+
+            params.forEach(p => {
+                const val = currentParams[p.id];
+                const wrapper = document.createElement('div');
+                wrapper.className = 'bg-purple-50/70 p-3 rounded-2xl border border-purple-100';
+                wrapper.innerHTML = `
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="text-xs font-bold text-slate-700">${p.label}</label>
+                        <span id="val-${p.id}" class="bg-purple-600 text-white text-xs font-bold px-2 py-0.5 rounded-lg">${val.toFixed(1)}</span>
+                    </div>
+                    <input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${val}" 
+                        oninput="onDimensionChange('${p.id}', this.value)">
+                `;
+                container.appendChild(wrapper);
+            });
+        }
+
+        function onDimensionChange(paramId, newValue) {
+            const numVal = parseFloat(newValue);
+            currentParams[paramId] = numVal;
+            document.getElementById(`val-${paramId}`).innerText = numVal.toFixed(1);
+            rebuildShape();
+        }
+
+        function selectShape(key) {
+            currentShapeKey = key;
+            const data = shapesData[key];
+            
+            // Set nilai awal parameter
+            currentParams = {};
+            data.params.forEach(p => {
+                currentParams[p.id] = p.val;
+            });
+
+            // Perbarui Informasi Edukasi
+            document.getElementById('info-title').innerText = data.name;
+            document.getElementById('info-desc').innerText = data.desc;
+            document.getElementById('stat-sisi').innerText = data.sisi;
+            document.getElementById('stat-rusuk').innerText = data.rusuk;
+            document.getElementById('stat-sudut').innerText = data.sudut;
+            document.getElementById('info-examples').innerText = data.examples;
+
+            playPopSound(540);
+            renderShapeButtons();
+            renderDimensionSliders();
+            rebuildShape();
+        }
+
+        function toggleModal(show) {
+            const modal = document.getElementById('help-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                playPopSound(600);
+            } else {
+                modal.classList.add('hidden');
+                playPopSound(450);
+            }
+        }
+
+        // ==========================================
+        // 7. LOOP ANIMASI UTAMA
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Animasi perpindahan kamera yang mulus saat tombol sisi diklik
+            if (targetCameraPos) {
+                camera.position.lerp(targetCameraPos, 0.1);
+                if (camera.position.distanceTo(targetCameraPos) < 0.05) {
+                    camera.position.copy(targetCameraPos);
+                    targetCameraPos = null;
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Jalankan saat halaman selesai dimuat
+        window.onload = function() {
+            initThreeJS();
+            selectShape('kubus'); // Mulai dengan Kubus
+            animate();
+        };
+    </script>
+</body>
+</html>
